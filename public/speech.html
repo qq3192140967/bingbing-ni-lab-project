@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>中文语音输入</title>
+  <script src="/speech.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>中文语音输入</h1>
+    <button id="start" type="button">开始录音</button>
+    <p id="status" role="status">点击按钮后说一句中文。</p>
+    <label for="transcript">识别文字</label>
+    <input id="transcript" type="text">
+    <h2>识别结果 JSON</h2>
+    <pre><code id="result"></code></pre>
+  </main>
+</body>
+</html>
