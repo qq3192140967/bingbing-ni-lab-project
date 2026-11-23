@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>语音转文字</title>
+  <title>AI 语音聊天</title>
   <link rel="stylesheet" href="/speech.css">
   <script src="/speech.js" defer></script>
 </head>
 <body>
   <main class="workspace">
     <header>
-      <h1 id="title">语音转文字</h1>
+      <h1 id="title">AI 语音聊天</h1>
       <div class="language">
         <label id="language-label" for="language">语言</label>
         <select id="language">
@@ -21,11 +21,7 @@
     </header>
     <section class="panel account" aria-labelledby="account-title">
       <h2 id="account-title">登录后与 AI 对话</h2>
-      <form id="login">
-        <label><span id="email-label">邮箱</span><input name="email" type="email" autocomplete="username" required></label>
-        <label><span id="password-label">密码</span><input name="password" type="password" autocomplete="current-password" required></label>
-        <button id="sign-in" type="submit">登录</button>
-      </form>
+      <a id="sign-in" class="button-link" href="/login.html">前往登录</a>
       <button id="sign-out" type="button" hidden>退出登录</button>
       <p id="account-status" role="status" hidden></p>
     </section>
@@ -50,6 +46,13 @@
         <pre><code id="result">{}</code></pre>
       </details>
     </div>
+    <section id="admin-history" class="panel conversation" hidden aria-labelledby="admin-title">
+      <h2 id="admin-title">所有用户的聊天记录</h2>
+      <button id="admin-refresh" type="button">加载记录</button>
+      <button id="admin-more" type="button" hidden>加载更多</button>
+      <p id="admin-status" role="status"></p>
+      <ul id="admin-chats"></ul>
+    </section>
   </main>
 </body>
 </html>

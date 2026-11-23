@@ -130,35 +130,74 @@ textarea::placeholder { color: #53665c; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .account { margin-bottom: 1rem; }
-#login:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: .75rem;
+.button-link:not([hidden]) {
+  display: inline-block;
+  padding: .75rem 1.4rem;
+  border-radius: 2rem;
+  background: #baf1c8;
+  color: #143428;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-#login label { margin: 0; flex: 1 1 170px; }
+.login-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1rem;
+  background: radial-gradient(ellipse at top, #b9d8c4, #edf2ec 65%);
+}
+
+.login-panel {
+  width: min(100%, 480px);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  box-shadow: 0 1.25rem 3rem #142f261a;
+}
+
+.login-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1.5rem;
+}
+
+.login-nav a { color: #285d46; }
+.login-panel h1 { font-size: clamp(1.8rem, 5vw, 2.75rem); }
+.login-panel > p { color: #53665c; }
+#login { display: grid; gap: .7rem; margin-top: 1.5rem; }
+#login label { margin: 0; }
 #login input {
-  display: block;
   width: 100%;
-  margin-top: .35rem;
   padding: .65rem;
   border: 1px solid #a8b9ae;
   border-radius: .65rem;
   font: inherit;
 }
+#login button { margin-top: .5rem; }
+#login-status { margin: 0; }
+#login-status:empty { display: none; }
+.form-switch {
+  margin-top: 1rem;
+  padding: .45rem 0;
+  color: #285d46;
+  background: transparent;
+  text-decoration: underline;
+}
+.form-switch:hover:enabled { background: transparent; color: #143428; }
 
 .conversation { margin-top: 1rem; }
-#messages { display: grid; gap: .65rem; padding: 0; list-style: none; }
+#messages, #admin-chats { display: grid; gap: .65rem; padding: 0; list-style: none; }
 #messages:empty, #chat-status:empty { display: none; }
-#messages li {
+#messages li, #admin-chats li {
   padding: .75rem 1rem;
   border-radius: .75rem;
   background: #eef4ee;
   overflow-wrap: anywhere;
 }
 #messages li[data-role="user"] { margin-left: 1.5rem; background: #daf0e0; }
-#messages p { white-space: pre-wrap; margin: .35rem 0 0; }
+#messages p, #admin-chats p { white-space: pre-wrap; margin: .35rem 0 0; }
 #send, .json-panel pre { margin-top: .65rem; }
 .json-panel { align-self: start; }
 .json-panel summary { cursor: pointer; font-weight: 700; }

@@ -94,6 +94,31 @@ app.post("/api/login", async (req, res) => {
     });
   }
 });
+app.post("/api/register", async (req, res) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const password = req.body?.password;
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof password !== "string" || password.length < 8 || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ message: "Enter a valid email and a password of at least 8 characters (up to 72 UTF-8 bytes)" });
+  }
+
+  const signupClient = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const { error } = await signupClient.auth.signUp({ email, password });
+  if (!error || ["user_already_exists", "email_exists"].includes(error.code)) {
+    return res.status(202).json({ message: "Registration request accepted" });
+  }
+  if (error.status === 429) {
+    return res.status(429).json({ message: "Too many registration attempts" });
+  }
+  if (error.code === "weak_password") {
+    return res.status(400).json({ message: "Password does not meet the security requirements" });
+  }
+  console.error("Registration failed:", error.code ?? error.name);
+  return res.status(503).json({ message: "Registration is unavailable" });
+});
+
 async function requireAuth(req, res, next) {
   const token = req.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
 
@@ -154,13 +179,32 @@ app.get("/api/chats", requireAuth, async (req, res) => {
   const { token, userId } = req.auth;
   const { data, error } = await chatHistory(token)
     .select("*")
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .order("id", { ascending: false });
 
   if (error) {
     return res.status(500).json({ message: error.message });
   }
 
-  res.json({ status: "ok", chats: data });
+  res.json({ status: "ok", role: req.auth.role, chats: data.reverse() });
+});
+
+app.get("/api/admin/chats", requireAuth, requireAdmin, async (req, res) => {
+  const { before } = req.query;
+  if (before !== undefined && (typeof before !== "string" || !isChatId(before))) {
+    return res.status(400).json({ message: "Invalid chat history cursor" });
+  }
+
+  let query = chatHistory(req.auth.token).select("id,user_id,message,response,created_at")
+    .order("id", { ascending: false }).limit(51);
+  if (before !== undefined) query = query.lt("id", before);
+  const { data, error } = await query;
+  if (error) {
+    console.error("Could not load administrator chat history:", error.code);
+    return res.status(500).json({ message: "Could not load chat history" });
+  }
+  const chats = data.slice(0, 50);
+  return res.json({ chats, nextCursor: data.length > 50 ? String(chats.at(-1).id) : null });
 });
 
 app.post("/api/chats", requireAuth, async (req, res) => {
@@ -181,9 +225,12 @@ app.post("/api/chats", requireAuth, async (req, res) => {
   return res.status(201).json({ status: "ok", chat: data });
 });
 
+function isChatId(id) {
+  return /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n;
+}
+
 function validateChatId(req, res, next) {
-  const id = req.params.id;
-  if (!/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) {
+  if (!isChatId(req.params.id)) {
     return res.status(400).json({ message: "Invalid chat ID" });
   }
   next();
@@ -280,6 +327,12 @@ app.post("/api/chat", requireAuth, async (req, res) => {
     const reply = completion?.choices?.[0]?.message?.content;
     if (typeof reply !== "string" || !reply.trim()) {
       return res.status(502).json({ message: "Qwen returned no text reply" });
+    }
+    const { error: saveError } = await chatHistory(req.auth.token)
+      .insert({ user_id: req.auth.userId, message, response: reply });
+    if (saveError) {
+      console.error("Could not save Qwen conversation:", saveError.code);
+      return res.status(500).json({ message: "Could not save the conversation" });
     }
     return res.json({ model: completion.model ?? "qwen-plus", reply });
   } catch (error) {

@@ -7,7 +7,7 @@ const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecogni
 
 const translations = {
   "zh-CN": {
-    title: "语音转文字",
+    title: "AI 语音聊天",
     language: "语言",
     start: "开始录音",
     transcript: "识别文字",
@@ -20,22 +20,25 @@ const translations = {
     empty: "未收到识别结果，请再试一次。",
     failed: "语音识别失败",
     account: "登录后与 AI 对话",
-    email: "邮箱",
-    password: "密码",
-    signIn: "登录",
+    signIn: "前往登录",
     signOut: "退出登录",
     signedIn: "已登录",
-    loginFailed: "登录失败，请检查邮箱、密码或服务连接。",
     conversation: "AI 对话",
     send: "发送给 AI",
     sending: "AI 正在回复……",
     chatFailed: "发送失败，请稍后重试。",
+    loadingHistory: "正在加载聊天记录……",
+    historyFailed: "无法加载聊天记录，请刷新再试。",
+    adminTitle: "所有用户的聊天记录",
+    adminLoad: "加载记录",
+    adminMore: "加载更多",
+    adminEmpty: "没有聊天记录。",
     expired: "登录已失效，请重新登录后发送。",
     user: "你",
     unsupported: "此浏览器不支持语音识别，请尝试桌面版 Chrome。"
   },
   "en-US": {
-    title: "Speech to text",
+    title: "AI Voice Chat",
     language: "Language",
     start: "Start recording",
     transcript: "Transcript",
@@ -48,16 +51,19 @@ const translations = {
     empty: "No speech was recognized. Try again.",
     failed: "Speech recognition failed",
     account: "Sign in to chat with AI",
-    email: "Email",
-    password: "Password",
-    signIn: "Sign in",
+    signIn: "Go to sign in",
     signOut: "Sign out",
     signedIn: "Signed in",
-    loginFailed: "Sign-in failed. Check your email, password, or connection.",
     conversation: "AI conversation",
     send: "Send to AI",
     sending: "AI is responding…",
     chatFailed: "Could not send the message. Try again.",
+    loadingHistory: "Loading chat history…",
+    historyFailed: "Could not load chat history. Refresh to try again.",
+    adminTitle: "Chat history for all users",
+    adminLoad: "Load history",
+    adminMore: "Load more",
+    adminEmpty: "There are no chats.",
     expired: "Your session expired. Sign in again to send.",
     user: "You",
     unsupported: "This browser does not support speech recognition. Try desktop Chrome."
@@ -66,14 +72,21 @@ const translations = {
 
 let state = SpeechRecognition ? "idle" : "unsupported";
 let errorCode = "";
-const login = document.querySelector("#login");
 const signIn = document.querySelector("#sign-in");
 const signOut = document.querySelector("#sign-out");
 const send = document.querySelector("#send");
 const messages = document.querySelector("#messages");
 const accountStatus = document.querySelector("#account-status");
 const chatStatus = document.querySelector("#chat-status");
-let accessToken = "";
+const sessionKey = "speech.accessToken";
+let accessToken = sessionStorage.getItem(sessionKey) ?? "";
+let isAdmin = false;
+let adminCursor = null;
+let adminState = "";
+let adminPending = false;
+const adminChats = document.querySelector("#admin-chats");
+const adminRefresh = document.querySelector("#admin-refresh");
+const adminMore = document.querySelector("#admin-more");
 let chatState = "";
 let accountState = "";
 let pending = false;
@@ -82,13 +95,19 @@ const conversation = [];
 
 function renderChat() {
   const copy = translations[language.value];
-  login.hidden = Boolean(accessToken);
+  signIn.hidden = Boolean(accessToken);
+  document.querySelector("#account-title").textContent = accessToken ? copy.signedIn : copy.account;
   signOut.hidden = !accessToken;
   signOut.disabled = pending;
   send.disabled = !accessToken || pending || recording || !transcript.value.trim();
   accountStatus.hidden = !accountState;
   accountStatus.textContent = copy[accountState] ?? "";
   chatStatus.textContent = copy[chatState] ?? "";
+  document.querySelector("#admin-history").hidden = !isAdmin;
+  document.querySelector("#admin-status").textContent = copy[adminState] ?? "";
+  adminRefresh.disabled = adminPending;
+  adminMore.disabled = adminPending;
+  adminMore.hidden = !adminCursor;
   messages.replaceChildren(...conversation.map(({ role, content }) => {
     const item = document.createElement("li");
     item.dataset.role = role;
@@ -112,6 +131,7 @@ function showStatus(nextState, code = "") {
 function updateLanguage() {
   const copy = translations[language.value];
   document.documentElement.lang = language.value;
+  sessionStorage.setItem("speech.language", language.value);
   document.title = copy.title;
   document.querySelector("#title").textContent = copy.title;
   document.querySelector("#language-label").textContent = copy.language;
@@ -120,8 +140,8 @@ function updateLanguage() {
   transcript.placeholder = copy.placeholder;
   document.querySelector("#result-title").textContent = copy.result;
   for (const [id, key] of [
-    ["account-title", "account"], ["email-label", "email"], ["password-label", "password"],
-    ["sign-in", "signIn"], ["sign-out", "signOut"], ["conversation-title", "conversation"], ["send", "send"]
+    ["sign-in", "signIn"], ["sign-out", "signOut"], ["conversation-title", "conversation"], ["send", "send"],
+    ["admin-title", "adminTitle"], ["admin-refresh", "adminLoad"], ["admin-more", "adminMore"]
   ]) {
     document.querySelector("#" + id).textContent = copy[key];
   }
@@ -135,34 +155,91 @@ async function postJson(path, body, token) {
   return fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
-login.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  signIn.disabled = true;
+function clearSession() {
+  accessToken = "";
+  sessionStorage.removeItem(sessionKey);
+  isAdmin = false;
+  adminCursor = null;
+  adminState = "";
+  adminPending = false;
+  adminChats.replaceChildren();
+  conversation.length = 0;
+  chatState = "";
+  accountState = "";
+}
+
+async function loadHistory() {
+  pending = true;
+  chatState = "loadingHistory";
+  renderChat();
   try {
-    const fields = new FormData(login);
-    const response = await postJson("/api/login", {
-      email: fields.get("email").trim(),
-      password: fields.get("password")
+    const response = await fetch("/api/chats", {
+      headers: { Authorization: "Bearer " + accessToken }
     });
-    if (!response.ok) throw new Error("Login failed");
-    const data = await response.json();
-    if (!data.access_token) throw new Error("Missing access token");
-    accessToken = data.access_token;
-    accountState = "signedIn";
+    if (response.status === 401) {
+      clearSession();
+      accountState = "expired";
+      return;
+    }
+    if (!response.ok) throw new Error("Could not load history");
+    const { chats, role } = await response.json();
+    conversation.splice(0, conversation.length, ...chats.flatMap((chat) => [
+      { role: "user", content: chat.message },
+      { role: "assistant", content: chat.response }
+    ]));
+    isAdmin = role === "admin";
+    chatState = "";
+    if (isAdmin) await loadAdminHistory(null);
   } catch {
-    accountState = "loginFailed";
+    chatState = "historyFailed";
   } finally {
-    login.elements.password.value = "";
-    signIn.disabled = false;
+    pending = false;
     renderChat();
   }
-});
+}
+
+async function loadAdminHistory(before) {
+  if (!isAdmin || adminPending) return;
+  const token = accessToken;
+  adminPending = true;
+  adminState = "loadingHistory";
+  renderChat();
+  try {
+    const url = "/api/admin/chats" + (before ? "?before=" + encodeURIComponent(before) : "");
+    const response = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+    if (token !== accessToken) return;
+    if (!response.ok) throw new Error("Could not load administrator history");
+    const { chats, nextCursor } = await response.json();
+    if (token !== accessToken) return;
+    if (!before) adminChats.replaceChildren();
+    for (const chat of chats) {
+      const item = document.createElement("li");
+      const heading = document.createElement("strong");
+      heading.textContent = "#" + chat.id + " · " + chat.user_id + " · " + chat.created_at;
+      const message = document.createElement("p");
+      message.textContent = chat.message;
+      const reply = document.createElement("p");
+      reply.textContent = "AI: " + chat.response;
+      item.append(heading, message, reply);
+      adminChats.append(item);
+    }
+    adminCursor = nextCursor;
+    adminState = chats.length || before ? "" : "adminEmpty";
+  } catch {
+    if (token === accessToken) adminState = "historyFailed";
+  } finally {
+    if (token === accessToken) {
+      adminPending = false;
+      renderChat();
+    }
+  }
+}
+
+adminRefresh.addEventListener("click", () => loadAdminHistory(null));
+adminMore.addEventListener("click", () => loadAdminHistory(adminCursor));
 
 signOut.addEventListener("click", () => {
-  accessToken = "";
-  accountState = "";
-  chatState = "";
-  conversation.length = 0;
+  clearSession();
   transcript.value = "";
   result.textContent = "{}";
   renderChat();
@@ -171,7 +248,9 @@ signOut.addEventListener("click", () => {
 send.addEventListener("click", async () => {
   const message = transcript.value.trim();
   if (!accessToken || pending || recording || !message) return;
-  const history = conversation.slice(-12);
+  const history = conversation.slice(-12).map(({ role, content }) => ({
+    role, content: content.slice(0, 8000)
+  }));
   conversation.push({ role: "user", content: message });
   pending = true;
   chatState = "sending";
@@ -179,10 +258,8 @@ send.addEventListener("click", async () => {
   try {
     const response = await postJson("/api/chat", { message, history }, accessToken);
     if (response.status === 401) {
-      accessToken = "";
+      clearSession();
       accountState = "expired";
-      conversation.length = 0;
-      chatState = "";
       return;
     }
     if (!response.ok) throw new Error("Chat failed");
@@ -202,7 +279,9 @@ send.addEventListener("click", async () => {
 
 transcript.addEventListener("input", renderChat);
 language.addEventListener("change", updateLanguage);
+if (sessionStorage.getItem("speech.language") === "en-US") language.value = "en-US";
 updateLanguage();
+if (accessToken) loadHistory();
 
 function setRecording(active) {
   recording = active;
