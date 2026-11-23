@@ -3,18 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>中文语音输入</title>
+  <title>语音转文字</title>
+  <link rel="stylesheet" href="/speech.css">
   <script src="/speech.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>中文语音输入</h1>
-    <button id="start" type="button">开始录音</button>
-    <p id="status" role="status">点击按钮后说一句中文。</p>
-    <label for="transcript">识别文字</label>
-    <input id="transcript" type="text">
-    <h2>识别结果 JSON</h2>
-    <pre><code id="result"></code></pre>
+  <main class="workspace">
+    <header>
+      <h1 id="title">语音转文字</h1>
+      <div class="language">
+        <label id="language-label" for="language">语言</label>
+        <select id="language">
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+          <option value="en-US" lang="en">English</option>
+        </select>
+      </div>
+    </header>
+    <section class="panel account" aria-labelledby="account-title">
+      <h2 id="account-title">登录后与 AI 对话</h2>
+      <form id="login">
+        <label><span id="email-label">邮箱</span><input name="email" type="email" autocomplete="username" required></label>
+        <label><span id="password-label">密码</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <button id="sign-in" type="submit">登录</button>
+      </form>
+      <button id="sign-out" type="button" hidden>退出登录</button>
+      <p id="account-status" role="status" hidden></p>
+    </section>
+    <section class="recording" aria-labelledby="title">
+      <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <button id="start" type="button">开始录音</button>
+      <p id="status" role="status" data-state="idle">点击按钮后说一句中文。</p>
+    </section>
+    <section class="panel conversation" aria-labelledby="conversation-title">
+      <h2 id="conversation-title">AI 对话</h2>
+      <ol id="messages" aria-live="polite"></ol>
+      <p id="chat-status" role="status"></p>
+    </section>
+    <div class="outputs">
+      <section class="panel">
+        <label id="transcript-label" for="transcript">识别文字</label>
+        <textarea id="transcript" rows="3" maxlength="4000" placeholder="识别出的文字会显示在这里"></textarea>
+        <button id="send" type="button" disabled>发送给 AI</button>
+      </section>
+      <details class="panel json-panel">
+        <summary id="result-title">识别结果 JSON</summary>
+        <pre><code id="result">{}</code></pre>
+      </details>
+    </div>
   </main>
 </body>
 </html>

@@ -234,6 +234,16 @@ app.post("/api/chat", requireAuth, async (req, res) => {
     return res.status(400).json({ message: "Message must contain 1 to 4000 characters" });
   }
 
+  const history = req.body.history ?? [];
+  if (!Array.isArray(history) || history.length > 12 || history.length % 2 !== 0 ||
+      history.some((turn, index) =>
+        turn?.role !== (index % 2 === 0 ? "user" : "assistant") ||
+        typeof turn.content !== "string" || !turn.content.trim() || turn.content.length > 8000)) {
+    return res.status(400).json({ message: "Invalid conversation history" });
+  }
+  const messages = history.map(({ role, content }) => ({ role, content }));
+  messages.push({ role: "user", content: message });
+
   const { DASHSCOPE_API_KEY, DASHSCOPE_BASE_URL } = process.env;
   if (!DASHSCOPE_API_KEY || !DASHSCOPE_BASE_URL) {
     return res.status(503).json({ message: "Qwen API is not configured" });
@@ -253,7 +263,7 @@ app.post("/api/chat", requireAuth, async (req, res) => {
       },
       body: JSON.stringify({
         model: "qwen-plus",
-        messages: [{ role: "user", content: message }],
+        messages,
         max_tokens: 1024
       }),
       signal: AbortSignal.timeout(30000)
