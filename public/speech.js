@@ -126,6 +126,22 @@ const interviewStatus = document.querySelector("#interview-status");
 const openingQuestion = "Tell me about a project you worked on and what you contributed.";
 let interview = null;
 
+function chatTimeFormat() {
+  return new Intl.DateTimeFormat(language.value, {
+    year: "numeric", month: "short", day: "numeric",
+    hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+  });
+}
+
+function appendChatTime(item, createdAt, formatter) {
+  if (typeof createdAt !== "string" || !Number.isFinite(Date.parse(createdAt))) return;
+  const time = document.createElement("time");
+  time.dateTime = createdAt;
+  time.title = createdAt;
+  time.textContent = formatter.format(new Date(createdAt));
+  item.append(time);
+}
+
 function renderChat() {
   const copy = translations[language.value];
   signIn.hidden = Boolean(accessToken);
@@ -156,14 +172,17 @@ function renderChat() {
   const visibleMessages = interview
     ? [{ role: "assistant", content: openingQuestion }, ...interview]
     : conversation;
-  messages.replaceChildren(...visibleMessages.map(({ role, content }) => {
+  const timeFormat = chatTimeFormat();
+  messages.replaceChildren(...visibleMessages.map(({ role, content, createdAt }) => {
     const item = document.createElement("li");
     item.dataset.role = role;
     const label = document.createElement("strong");
     label.textContent = role === "user" ? copy.user : "AI";
     const text = document.createElement("p");
     text.textContent = content;
-    item.append(label, text);
+    item.append(label);
+    appendChatTime(item, createdAt, timeFormat);
+    item.append(text);
     return item;
   }));
 }
@@ -196,6 +215,10 @@ function updateLanguage() {
     document.querySelector("#" + id).textContent = copy[key];
   }
   showStatus(state, errorCode);
+  const timeFormat = chatTimeFormat();
+  for (const time of adminChats.querySelectorAll("time")) {
+    time.textContent = timeFormat.format(new Date(time.dateTime));
+  }
   renderChat();
 }
 
@@ -290,7 +313,7 @@ async function loadHistory(background = false) {
     if (!response.ok) throw new Error("Could not load history");
     const { chats, role, realtime } = await response.json();
     conversation.splice(0, conversation.length, ...chats.flatMap((chat) => [
-      { role: "user", content: chat.message },
+      { role: "user", content: chat.message, createdAt: chat.created_at },
       { role: "assistant", content: chat.response }
     ]));
     isAdmin = role === "admin";
@@ -327,6 +350,7 @@ async function loadAdminHistory(before) {
       adminGroups.clear();
       adminChats.replaceChildren();
     }
+    const timeFormat = chatTimeFormat();
     for (const chat of chats) {
       let records = adminGroups.get(chat.user_id);
       if (!records) {
@@ -344,12 +368,14 @@ async function loadAdminHistory(before) {
       }
       const item = document.createElement("li");
       const heading = document.createElement("strong");
-      heading.textContent = "#" + chat.id + " · " + chat.created_at;
+      heading.textContent = "#" + chat.id;
       const message = document.createElement("p");
       message.textContent = chat.message;
       const reply = document.createElement("p");
       reply.textContent = "AI: " + chat.response;
-      item.append(heading, message, reply);
+      item.append(heading);
+      appendChatTime(item, chat.created_at, timeFormat);
+      item.append(message, reply);
       records.append(item);
     }
     adminCursor = nextCursor;
@@ -409,8 +435,9 @@ send.addEventListener("click", async () => {
       return;
     }
     if (!response.ok) throw new Error("Chat failed");
-    const { reply } = await response.json();
+    const { reply, created_at } = await response.json();
     if (typeof reply !== "string" || !reply.trim()) throw new Error("Missing reply");
+    answer.createdAt = created_at;
     const replyTurn = { role: "assistant", content: reply };
     turns.push(replyTurn);
     if (interview) conversation.push(answer, replyTurn);

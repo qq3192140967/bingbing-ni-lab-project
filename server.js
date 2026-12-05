@@ -368,13 +368,19 @@ app.post("/api/chat", requireAuth, async (req, res) => {
     if (typeof reply !== "string" || !reply.trim()) {
       return res.status(502).json({ message: "Qwen returned no text reply" });
     }
-    const { error: saveError } = await chatHistory(req.auth.token)
-      .insert({ user_id: req.auth.userId, message, response: reply });
+    const { data: savedChat, error: saveError } = await chatHistory(req.auth.token)
+      .insert({ user_id: req.auth.userId, message, response: reply })
+      .select("created_at")
+      .single();
     if (saveError) {
       console.error("Could not save Qwen conversation:", saveError.code);
       return res.status(500).json({ message: "Could not save the conversation" });
     }
-    return res.json({ model: completion.model ?? "qwen-plus", reply });
+    return res.json({
+      model: completion.model ?? "qwen-plus",
+      reply,
+      created_at: savedChat.created_at
+    });
   } catch (error) {
     if (error.name === "TimeoutError") {
       return res.status(504).json({ message: "Qwen request timed out" });
