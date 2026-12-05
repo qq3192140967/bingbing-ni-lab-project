@@ -33,9 +33,9 @@ The browser uses the Web Speech API for transcription and sends text to the Node
 ### Deployment
 
 - GitHub repository — [bingbing-ni-lab-project](https://github.com/qq3192140967/bingbing-ni-lab-project)
-- Live application and backend — A public deployment URL is pending verification.
+- Live deployment — [AI Voice Assistant](https://bingbing-ni-lab-10.onrender.com) and [backend health check](https://bingbing-ni-lab-10.onrender.com/api/health)
 
-Deploy the repository as a Node.js web service. Use `npm ci` to install dependencies and `node server.js` to start the service. Set the environment variables in the hosting platform and use its assigned `PORT` if provided. Once deployed, verify `/api/health` from a public connection and open `/login.html` over HTTPS to test registration, sign-in, microphone access, and a saved chat. Add the verified deployment URL to this section before submitting.
+Deploy the repository as a Node.js web service. Use `npm ci` to install dependencies and `npm start` to start the service. Set the environment variables in the hosting platform and use its assigned `PORT` if provided. Once deployed, verify `/api/health` from a public connection and open `/login.html` over HTTPS to test registration, sign-in, microphone access, and a saved chat.
 
 For Render, choose **New → Blueprint** in the dashboard and connect this repository. The included `render.yaml` defines one free Node.js web service and prompts for the four Supabase and DashScope settings. Enter their values in Render. The service home page redirects to `/login.html`.
 
@@ -70,9 +70,9 @@ For Render, choose **New → Blueprint** in the dashboard and connect this repos
 ### 部署
 
 - GitHub 仓库：[bingbing-ni-lab-project](https://github.com/qq3192140967/bingbing-ni-lab-project)
-- 线上网页与后端：公网部署链接待验证。
+- 公网部署：[AI 语音助手](https://bingbing-ni-lab-10.onrender.com)与[后端健康检查](https://bingbing-ni-lab-10.onrender.com/api/health)。
 
-将仓库部署为 Node.js Web 服务，依赖安装命令为 `npm ci`，启动命令为 `node server.js`。在托管平台中配置环境变量，并使用平台提供的 `PORT`。部署后，从公网验证 `/api/health`，再通过 HTTPS 打开 `/login.html`，测试注册、登录、麦克风和聊天记录保存。提交前在本节填入验证过的部署链接。
+将仓库部署为 Node.js Web 服务，依赖安装命令为 `npm ci`，启动命令为 `npm start`。在托管平台中配置环境变量，并使用平台提供的 `PORT`。部署后，从公网验证 `/api/health`，再通过 HTTPS 打开 `/login.html`，测试注册、登录、麦克风和聊天记录保存。
 
 使用 Render 时，在控制台选择 **New → Blueprint** 并连接此仓库。仓库中的 `render.yaml` 定义了一个免费的 Node.js Web 服务，创建时会提示填写四项 Supabase 和 DashScope 配置。在 Render 中填入实际值即可。服务首页会跳转到 `/login.html`。
 
