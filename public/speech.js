@@ -38,6 +38,13 @@ const translations = {
     chatFailed: "发送失败，请稍后重试。",
     loadingHistory: "正在加载聊天记录……",
     historyFailed: "无法加载聊天记录，请刷新再试。",
+    dictionaryTitle: "英文词典",
+    dictionaryWord: "英文单词",
+    dictionarySubmit: "查词",
+    dictionaryLoading: "正在查询……",
+    dictionaryInvalid: "请输入一个英文单词。",
+    dictionaryNotFound: "没有找到这个单词，请检查拼写。",
+    dictionaryFailed: "词典暂时无法访问，请稍后再试。",
     realtimeConnected: "聊天记录实时更新已连接。",
     realtimeUnavailable: "实时更新暂不可用，可以手动刷新查看记录。",
     adminTitle: "聊天记录（按用户）",
@@ -80,6 +87,13 @@ const translations = {
     chatFailed: "Could not send the message. Try again.",
     loadingHistory: "Loading chat history…",
     historyFailed: "Could not load chat history. Refresh to try again.",
+    dictionaryTitle: "English dictionary",
+    dictionaryWord: "English word",
+    dictionarySubmit: "Look up",
+    dictionaryLoading: "Looking up the word…",
+    dictionaryInvalid: "Enter one English word.",
+    dictionaryNotFound: "Word not found. Check the spelling.",
+    dictionaryFailed: "The dictionary is temporarily unavailable. Try again.",
     realtimeConnected: "Live chat history updates are connected.",
     realtimeUnavailable: "Live updates are unavailable. Refresh to check for changes.",
     adminTitle: "Chat history by user",
@@ -111,6 +125,12 @@ const adminChats = document.querySelector("#admin-chats");
 const adminGroups = new Map();
 const adminRefresh = document.querySelector("#admin-refresh");
 const adminMore = document.querySelector("#admin-more");
+const dictionaryForm = document.querySelector("#dictionary-form");
+const dictionaryWord = document.querySelector("#dictionary-word");
+const dictionarySubmit = document.querySelector("#dictionary-submit");
+const dictionaryStatus = document.querySelector("#dictionary-status");
+const dictionaryResult = document.querySelector("#dictionary-result");
+let dictionaryState = "";
 let chatState = "";
 let accountState = "";
 let pending = false;
@@ -210,11 +230,14 @@ function updateLanguage() {
   document.querySelector("#result-title").textContent = copy.result;
   for (const [id, key] of [
     ["sign-in", "signIn"], ["sign-out", "signOut"],
-    ["admin-title", "adminTitle"], ["admin-refresh", "adminLoad"], ["admin-more", "adminMore"]
+    ["admin-title", "adminTitle"], ["admin-refresh", "adminLoad"], ["admin-more", "adminMore"],
+    ["dictionary-title", "dictionaryTitle"], ["dictionary-label", "dictionaryWord"],
+    ["dictionary-submit", "dictionarySubmit"]
   ]) {
     document.querySelector("#" + id).textContent = copy[key];
   }
   showStatus(state, errorCode);
+  dictionaryStatus.textContent = copy[dictionaryState] ?? "";
   const timeFormat = chatTimeFormat();
   for (const time of adminChats.querySelectorAll("time")) {
     time.textContent = timeFormat.format(new Date(time.dateTime));
@@ -450,6 +473,48 @@ send.addEventListener("click", async () => {
     pending = false;
     renderChat();
     scheduleHistoryRefresh();
+  }
+});
+
+function showDictionaryStatus(nextState) {
+  dictionaryState = nextState;
+  dictionaryStatus.textContent = translations[language.value][nextState] ?? "";
+}
+
+dictionaryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (dictionarySubmit.disabled) return;
+  dictionaryResult.hidden = true;
+  dictionarySubmit.disabled = true;
+  showDictionaryStatus("dictionaryLoading");
+  try {
+    const params = new URLSearchParams({ word: dictionaryWord.value.trim() });
+    const response = await fetch("/api/dictionary?" + params);
+    if (response.status === 400 || response.status === 404) {
+      showDictionaryStatus(response.status === 400 ? "dictionaryInvalid" : "dictionaryNotFound");
+      return;
+    }
+    if (!response.ok) throw new Error("Dictionary lookup failed");
+    const { word, definitions } = await response.json();
+    document.querySelector("#dictionary-found").textContent = word;
+    document.querySelector("#dictionary-definitions").replaceChildren(
+      ...definitions.map(({ partOfSpeech, definition, example }) => {
+        const item = document.createElement("li");
+        item.textContent = partOfSpeech ? partOfSpeech + " — " + definition : definition;
+        if (example) {
+          const sample = document.createElement("p");
+          sample.textContent = example;
+          item.append(sample);
+        }
+        return item;
+      })
+    );
+    dictionaryResult.hidden = false;
+    showDictionaryStatus("");
+  } catch {
+    showDictionaryStatus("dictionaryFailed");
+  } finally {
+    dictionarySubmit.disabled = false;
   }
 });
 

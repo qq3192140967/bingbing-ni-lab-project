@@ -8,6 +8,7 @@ This web app lets users speak or type a message, review the transcript, and get 
 
 - **Conversation** — Edit the transcript before sending, continue a conversation across multiple turns, or start a new one.
 - **English interview practice** — After signing in, start an internship interview, answer two questions by voice or keyboard, and review one improvement suggestion and an example sentence. Both exchanges appear in chat history.
+- **English dictionary** — Look up an unfamiliar word and see its meaning, part of speech, and an example when available.
 - **Accounts** — Register and sign in with email and password. When email confirmation is enabled in Supabase, verify your address before signing in.
 - **History** — Signed-in users can view their own saved exchanges. The REST API also supports adding, editing, and deleting their own records. With Supabase Realtime configured, connected user and admin pages refresh automatically.
 - **Administration** — Administrators can expand chat history grouped by user ID, load more records, and check whether Qwen credentials are configured.
@@ -45,6 +46,7 @@ For Render, choose **New → Blueprint** in the dashboard and connect this repos
 
 - **对话**：发送前可编辑转写文本，支持连续多轮交流，也可以开始新对话。
 - **英语面试练习**：登录后开始实习面试，用语音或键盘回答两道题，最后查看一条改进建议和一个示例句。两轮问答会保存到聊天记录。
+- **英文词典**：查询不熟悉的单词，查看英文释义、词性和可用的例句。
 - **账号**：支持邮箱和密码注册、登录。Supabase 开启邮箱验证时，需要先验证邮箱。
 - **历史记录**：登录用户可以查看自己的历史对话，并通过 REST API 新增、修改或删除自己的记录。配置 Supabase Realtime 后，已连接的用户和管理员页面会自动更新。
 - **管理员**：可以按用户 ID 展开聊天记录、加载更多记录，并检查是否已配置千问 API 凭据。
@@ -150,9 +152,14 @@ Send JSON bodies with `Content-Type: application/json`. Send the `access_token` 
 
 带请求体的接口使用 JSON，并设置 `Content-Type: application/json`。需要登录的普通和管理接口都通过 `Authorization: Bearer <access_token>` 传入登录返回的令牌。
 
+The project integrates the [Free Dictionary API](https://dictionaryapi.dev/) as a public external API, the authenticated Express chat and history endpoints as the app's private API, and DashScope for AI responses. Supabase also provides authentication, database access, and Realtime.
+
+项目接入 [Free Dictionary API](https://dictionaryapi.dev/) 作为外部公共 API，通过需要登录的 Express 聊天和历史记录接口提供私有 API，并调用 DashScope 生成 AI 回复。Supabase 负责认证、数据库和实时更新。
+
 | Method and path / 方法与路径 | Access / 权限 | Usage / 用途 |
 | --- | --- | --- |
 | `GET /api/health` | Public / 公开 | Check whether Express is running / 检查 Express 是否在线 |
+| `GET /api/dictionary?word=contribution` | Public / 公开 | Look up one English word and return up to three definitions / 查询一个英文单词，最多返回三条释义 |
 | `GET /api/database` | Public / 公开 | Probe database access with the configured key / 使用当前配置的密钥检查数据库访问 |
 | `POST /api/register` | Public / 公开 | Submit `email` and `password` / 提交邮箱和密码 |
 | `POST /api/login` | Public / 公开 | Submit `email` and `password` to receive an access token / 提交邮箱和密码获取访问令牌 |
@@ -172,6 +179,7 @@ Use a new test email for registration. Confirm it if required, then copy `access
 
 ```bash
 curl http://localhost:3001/api/health
+curl 'http://localhost:3001/api/dictionary?word=contribution'
 
 curl -X POST http://localhost:3001/api/register \
   -H 'Content-Type: application/json' \

@@ -31,7 +31,7 @@ h1 {
   letter-spacing: -.04em;
 }
 
-select, button, textarea { font: inherit; }
+select, button, textarea, input { font: inherit; }
 
 select {
   padding: .55rem .75rem;
@@ -200,6 +200,20 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #admin-chats summary { cursor: pointer; font-weight: 700; }
 .admin-records { margin: .75rem 0 0; }
 .admin-records > li { background: #fff; }
+.dictionary-input { display: flex; flex-wrap: wrap; gap: .65rem; }
+.dictionary-input input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid #a8b9ae;
+  border-radius: .65rem;
+  background: #fff;
+  color: inherit;
+}
+#dictionary-status:empty { display: none; }
+#dictionary-result { margin-top: .8rem; }
+#dictionary-definitions li + li { margin-top: .5rem; }
+#dictionary-definitions p { margin: .2rem 0 0; color: #456459; }
 #messages p, #admin-chats p { white-space: pre-wrap; margin: .35rem 0 0; }
 #messages time, #admin-chats time { margin-inline-start: .65rem; color: #456459; font-size: .85rem; }
 #send, .json-panel pre { margin-top: .65rem; }

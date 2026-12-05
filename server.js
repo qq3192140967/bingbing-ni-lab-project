@@ -44,6 +44,40 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+app.get("/api/dictionary", async (req, res) => {
+  const word = typeof req.query.word === "string" ? req.query.word.trim().toLowerCase() : "";
+  if (word.length > 50 || !/^[a-z]+(?:['-][a-z]+)*$/.test(word)) {
+    return res.status(400).json({ message: "Enter one English word" });
+  }
+
+  try {
+    const response = await fetch(
+      "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(word),
+      { signal: AbortSignal.timeout(5000), redirect: "error" }
+    );
+    if (response.status === 404) return res.status(404).json({ message: "Word not found" });
+    if (!response.ok) throw new Error("Dictionary request failed");
+    const entries = await response.json();
+    if (!Array.isArray(entries)) throw new Error("Invalid dictionary response");
+    const definitions = [];
+    for (const entry of entries) {
+      for (const meaning of entry.meanings ?? []) {
+        const first = meaning.definitions?.find(({ definition }) => typeof definition === "string" && definition.trim());
+        if (first) definitions.push({
+          partOfSpeech: meaning.partOfSpeech,
+          definition: first.definition,
+          example: first.example
+        });
+      }
+      if (definitions.length >= 3) break;
+    }
+    if (!definitions.length) return res.status(404).json({ message: "Word not found" });
+    res.json({ word, definitions: definitions.slice(0, 3) });
+  } catch {
+    res.status(502).json({ message: "Dictionary service unavailable" });
+  }
+});
+
 // API 2: Check Supabase database connection
 app.get("/api/database", async (req, res) => {
   try {

@@ -50,6 +50,22 @@
         <pre><code id="result">{}</code></pre>
       </details>
     </div>
+    <section class="panel conversation" aria-labelledby="dictionary-title">
+      <h2 id="dictionary-title">英文词典</h2>
+      <form id="dictionary-form">
+        <label id="dictionary-label" for="dictionary-word">英文单词</label>
+        <div class="dictionary-input">
+          <input id="dictionary-word" name="word" lang="en" type="text" maxlength="50" placeholder="contribution" required>
+          <button id="dictionary-submit" type="submit">查词</button>
+        </div>
+      </form>
+      <p id="dictionary-status" role="status"></p>
+      <div id="dictionary-result" lang="en" aria-live="polite" hidden>
+        <strong id="dictionary-found"></strong>
+        <ul id="dictionary-definitions"></ul>
+        <a href="https://dictionaryapi.dev/">Free Dictionary API</a>
+      </div>
+    </section>
     <section id="admin-history" class="panel conversation" hidden aria-labelledby="admin-title">
       <h2 id="admin-title">聊天记录（按用户）</h2>
       <button id="admin-refresh" type="button">加载记录</button>
