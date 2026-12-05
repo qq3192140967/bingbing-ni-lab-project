@@ -38,6 +38,8 @@ const translations = {
     chatFailed: "发送失败，请稍后重试。",
     loadingHistory: "正在加载聊天记录……",
     historyFailed: "无法加载聊天记录，请刷新再试。",
+    realtimeConnected: "聊天记录实时更新已连接。",
+    realtimeUnavailable: "实时更新暂不可用，可以手动刷新查看记录。",
     adminTitle: "聊天记录（按用户）",
     adminLoad: "加载记录",
     adminMore: "加载更多",
@@ -78,6 +80,8 @@ const translations = {
     chatFailed: "Could not send the message. Try again.",
     loadingHistory: "Loading chat history…",
     historyFailed: "Could not load chat history. Refresh to try again.",
+    realtimeConnected: "Live chat history updates are connected.",
+    realtimeUnavailable: "Live updates are unavailable. Refresh to check for changes.",
     adminTitle: "Chat history by user",
     adminLoad: "Load history",
     adminMore: "Load more",
@@ -95,6 +99,7 @@ const signOut = document.querySelector("#sign-out");
 const send = document.querySelector("#send");
 const messages = document.querySelector("#messages");
 const accountStatus = document.querySelector("#account-status");
+const realtimeStatus = document.querySelector("#realtime-status");
 const chatStatus = document.querySelector("#chat-status");
 const sessionKey = "speech.accessToken";
 let accessToken = sessionStorage.getItem(sessionKey) ?? "";
@@ -110,6 +115,11 @@ let chatState = "";
 let accountState = "";
 let pending = false;
 let recording = false;
+let realtimeClient = null;
+let realtimeTopic = "";
+let realtimeState = "";
+let historyDirty = false;
+let historyTimer;
 const conversation = [];
 const interviewToggle = document.querySelector("#interview-toggle");
 const interviewStatus = document.querySelector("#interview-status");
@@ -135,11 +145,13 @@ function renderChat() {
   start.disabled = !SpeechRecognition || recording || interviewComplete;
   accountStatus.hidden = !accountState;
   accountStatus.textContent = copy[accountState] ?? "";
+  realtimeStatus.hidden = !realtimeState;
+  realtimeStatus.textContent = copy[realtimeState] ?? "";
   chatStatus.textContent = copy[chatState] ?? "";
   document.querySelector("#admin-history").hidden = !isAdmin;
   document.querySelector("#admin-status").textContent = copy[adminState] ?? "";
-  adminRefresh.disabled = adminPending;
-  adminMore.disabled = adminPending;
+  adminRefresh.disabled = pending || adminPending;
+  adminMore.disabled = pending || adminPending;
   adminMore.hidden = !adminCursor;
   const visibleMessages = interview
     ? [{ role: "assistant", content: openingQuestion }, ...interview]
@@ -206,11 +218,65 @@ function clearSession() {
   interview = null;
   chatState = "";
   accountState = "";
+  stopHistoryUpdates();
+  historyDirty = false;
+  clearTimeout(historyTimer);
+  historyTimer = undefined;
 }
 
-async function loadHistory() {
+function stopHistoryUpdates() {
+  const client = realtimeClient;
+  realtimeClient = null;
+  realtimeTopic = "";
+  realtimeState = "";
+  if (client) void client.removeAllChannels().catch(() => {});
+}
+
+function scheduleHistoryRefresh() {
+  if (!historyDirty || pending || adminPending || !accessToken || historyTimer !== undefined) return;
+  historyTimer = setTimeout(() => {
+    historyTimer = undefined;
+    if (pending || adminPending || !accessToken) return;
+    historyDirty = false;
+    void loadHistory(true);
+  }, 200);
+}
+
+function subscribeToHistory(config) {
+  const topic = config?.topic ?? "";
+  if (realtimeClient && topic === realtimeTopic) return;
+  stopHistoryUpdates();
+  if (!config || !window.supabase) {
+    realtimeState = "realtimeUnavailable";
+    return;
+  }
+  try {
+    const token = accessToken;
+    const client = window.supabase.createClient(config.url, config.key, { accessToken: async () => token });
+    realtimeClient = client;
+    realtimeTopic = topic;
+    const refresh = () => {
+      if (realtimeClient !== client) return;
+      historyDirty = true;
+      scheduleHistoryRefresh();
+    };
+    client.channel(topic, { config: { private: true } })
+      .on("broadcast", { event: "chat-history-changed" }, refresh)
+      .subscribe((status) => {
+        if (realtimeClient !== client) return;
+        realtimeState = status === "SUBSCRIBED" ? "realtimeConnected" : "realtimeUnavailable";
+        if (status === "SUBSCRIBED") refresh();
+        renderChat();
+      });
+  } catch {
+    stopHistoryUpdates();
+    realtimeState = "realtimeUnavailable";
+  }
+}
+
+async function loadHistory(background = false) {
   pending = true;
-  chatState = "loadingHistory";
+  if (!background) chatState = "loadingHistory";
   renderChat();
   try {
     const response = await fetch("/api/chats", {
@@ -222,19 +288,21 @@ async function loadHistory() {
       return;
     }
     if (!response.ok) throw new Error("Could not load history");
-    const { chats, role } = await response.json();
+    const { chats, role, realtime } = await response.json();
     conversation.splice(0, conversation.length, ...chats.flatMap((chat) => [
       { role: "user", content: chat.message },
       { role: "assistant", content: chat.response }
     ]));
     isAdmin = role === "admin";
-    chatState = "";
+    if (!background || chatState === "historyFailed") chatState = "";
+    subscribeToHistory(realtime);
     if (isAdmin) await loadAdminHistory(null);
   } catch {
     chatState = "historyFailed";
   } finally {
     pending = false;
     renderChat();
+    scheduleHistoryRefresh();
   }
 }
 
@@ -251,7 +319,11 @@ async function loadAdminHistory(before) {
     if (!response.ok) throw new Error("Could not load administrator history");
     const { chats, nextCursor } = await response.json();
     if (token !== accessToken) return;
+    const expandedUsers = new Set();
     if (!before) {
+      for (const [userId, records] of adminGroups) {
+        if (records.parentElement.open) expandedUsers.add(userId);
+      }
       adminGroups.clear();
       adminChats.replaceChildren();
     }
@@ -260,6 +332,7 @@ async function loadAdminHistory(before) {
       if (!records) {
         const group = document.createElement("li");
         const details = document.createElement("details");
+        details.open = expandedUsers.has(chat.user_id);
         const summary = document.createElement("summary");
         summary.textContent = chat.user_id;
         records = document.createElement("ul");
@@ -287,6 +360,7 @@ async function loadAdminHistory(before) {
     if (token === accessToken) {
       adminPending = false;
       renderChat();
+      scheduleHistoryRefresh();
     }
   }
 }
@@ -348,6 +422,7 @@ send.addEventListener("click", async () => {
   } finally {
     pending = false;
     renderChat();
+    scheduleHistoryRefresh();
   }
 });
 

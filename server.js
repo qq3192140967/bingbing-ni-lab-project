@@ -27,6 +27,15 @@ const supabase = createClient(
   process.env.SUPABASE_KEY
 );
 
+const realtimeKey = process.env.SUPABASE_KEY.startsWith("sb_publishable_")
+  ? process.env.SUPABASE_KEY
+  : null;
+
+app.get("/vendor/supabase.js", (req, res) => {
+  const packageDir = path.dirname(require.resolve("@supabase/supabase-js"));
+  res.sendFile(path.join(packageDir, "umd", "supabase.js"));
+});
+
 // API 1: Check backend status
 app.get("/api/health", (req, res) => {
   res.json({
@@ -193,7 +202,16 @@ app.get("/api/chats", requireAuth, async (req, res) => {
     return res.status(500).json({ message: error.message });
   }
 
-  res.json({ status: "ok", role: req.auth.role, chats: data.reverse() });
+  res.json({
+    status: "ok",
+    role: req.auth.role,
+    chats: data.reverse(),
+    realtime: realtimeKey ? {
+      url: process.env.SUPABASE_URL,
+      key: realtimeKey,
+      topic: req.auth.role === "admin" ? "chat-history:admin" : "chat-history:" + userId
+    } : null
+  });
 });
 
 app.get("/api/admin/chats", requireAuth, requireAdmin, async (req, res) => {

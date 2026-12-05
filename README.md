@@ -9,7 +9,7 @@ This web app lets users speak or type a message, review the transcript, and get 
 - **Conversation** — Edit the transcript before sending, continue a conversation across multiple turns, or start a new one.
 - **English interview practice** — After signing in, start an internship interview, answer two questions by voice or keyboard, and review one improvement suggestion and an example sentence. Both exchanges appear in chat history.
 - **Accounts** — Register and sign in with email and password. When email confirmation is enabled in Supabase, verify your address before signing in.
-- **History** — Signed-in users can view their own saved exchanges. The REST API also supports adding, editing, and deleting their own records.
+- **History** — Signed-in users can view their own saved exchanges. The REST API also supports adding, editing, and deleting their own records. With Supabase Realtime configured, connected user and admin pages refresh automatically.
 - **Administration** — Administrators can expand chat history grouped by user ID, load more records, and check whether Qwen credentials are configured.
 
 ### Architecture and roles
@@ -46,7 +46,7 @@ For Render, choose **New → Blueprint** in the dashboard and connect this repos
 - **对话**：发送前可编辑转写文本，支持连续多轮交流，也可以开始新对话。
 - **英语面试练习**：登录后开始实习面试，用语音或键盘回答两道题，最后查看一条改进建议和一个示例句。两轮问答会保存到聊天记录。
 - **账号**：支持邮箱和密码注册、登录。Supabase 开启邮箱验证时，需要先验证邮箱。
-- **历史记录**：登录用户可以查看自己的历史对话，并通过 REST API 新增、修改或删除自己的记录。
+- **历史记录**：登录用户可以查看自己的历史对话，并通过 REST API 新增、修改或删除自己的记录。配置 Supabase Realtime 后，已连接的用户和管理员页面会自动更新。
 - **管理员**：可以按用户 ID 展开聊天记录、加载更多记录，并检查是否已配置千问 API 凭据。
 
 ### 架构与角色
@@ -132,6 +132,16 @@ create policy "Delete own chats" on public.chat_history
   for delete to authenticated
   using (user_id = (select auth.uid()));
 ```
+
+### Live chat history / 聊天记录实时更新
+
+After creating `chat_history`, run [the Realtime SQL script](supabase/chat-history-realtime.sql) in the Supabase SQL Editor. Use a Supabase publishable key (`sb_publishable_…`) for `SUPABASE_KEY`. A database trigger sends a change notification for each insert, update, or delete. The browser receives notifications on a private Supabase Realtime channel and re-fetches history through the authenticated API. The notification contains no chat text.
+
+创建 `chat_history` 后，在 Supabase SQL Editor 中运行 [实时更新 SQL 脚本](supabase/chat-history-realtime.sql)。`SUPABASE_KEY` 使用以 `sb_publishable_` 开头的公开密钥。数据库新增、修改或删除记录时，触发器会发送变更通知。浏览器通过私有频道接收通知，再调用已验证登录身份的 API 获取记录。通知不包含聊天内容。
+
+To test, sign in as an administrator in one browser profile and a regular user in a second. Wait for both pages to show that live updates are connected. Send a message as the regular user and check that it appears in the admin history without reloading.
+
+测试时，用两个独立的浏览器会话分别登录管理员和普通用户，等两个页面显示实时更新已连接。用普通用户发送一条消息，确认管理员页面无需刷新就能看到新记录。
 
 <a id="api-reference"></a>
 ## API Reference / API 参考
