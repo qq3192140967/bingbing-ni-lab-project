@@ -53,7 +53,7 @@ app.get("/api/dictionary", async (req, res) => {
   try {
     const response = await fetch(
       "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(word),
-      { signal: AbortSignal.timeout(5000), redirect: "error" }
+      { signal: AbortSignal.timeout(3500), redirect: "error" }
     );
     if (response.status === 404) return res.status(404).json({ message: "Word not found" });
     if (!response.ok) throw new Error("Dictionary request failed");
@@ -72,9 +72,27 @@ app.get("/api/dictionary", async (req, res) => {
       if (definitions.length >= 3) break;
     }
     if (!definitions.length) return res.status(404).json({ message: "Word not found" });
-    res.json({ word, definitions: definitions.slice(0, 3) });
+    res.json({ word, definitions: definitions.slice(0, 3), source: "dictionaryapi" });
   } catch {
-    res.status(502).json({ message: "Dictionary service unavailable" });
+    try {
+      const params = new URLSearchParams({ sp: word, md: "d", max: "1" });
+      const response = await fetch("https://api.datamuse.com/words?" + params, {
+        signal: AbortSignal.timeout(5000), redirect: "error"
+      });
+      if (!response.ok) throw new Error("Datamuse request failed");
+      const entries = await response.json();
+      if (!Array.isArray(entries)) throw new Error("Invalid Datamuse response");
+      const entry = entries.find((candidate) => candidate.word === word);
+      const parts = { n: "noun", v: "verb", adj: "adjective", adv: "adverb" };
+      const definitions = (entry?.defs ?? []).slice(0, 3).map((value) => {
+        const [part, definition] = value.split("\t", 2);
+        return { partOfSpeech: parts[part], definition };
+      }).filter(({ definition }) => definition);
+      if (!definitions.length) return res.status(404).json({ message: "Word not found" });
+      res.json({ word, definitions, source: "datamuse" });
+    } catch {
+      res.status(502).json({ message: "Dictionary service unavailable" });
+    }
   }
 });
 

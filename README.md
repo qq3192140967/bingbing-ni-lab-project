@@ -152,9 +152,9 @@ Send JSON bodies with `Content-Type: application/json`. Send the `access_token` 
 
 带请求体的接口使用 JSON，并设置 `Content-Type: application/json`。需要登录的普通和管理接口都通过 `Authorization: Bearer <access_token>` 传入登录返回的令牌。
 
-The project integrates the [Free Dictionary API](https://dictionaryapi.dev/) as a public external API, the authenticated Express chat and history endpoints as the app's private API, and DashScope for AI responses. Supabase also provides authentication, database access, and Realtime.
+The project integrates the [Free Dictionary API](https://dictionaryapi.dev/) as a public external API, with [Datamuse](https://www.datamuse.com/api/) as a fallback. The authenticated Express chat and history endpoints are the app's private API. DashScope generates AI responses, and Supabase provides authentication, database access, and Realtime.
 
-项目接入 [Free Dictionary API](https://dictionaryapi.dev/) 作为外部公共 API，通过需要登录的 Express 聊天和历史记录接口提供私有 API，并调用 DashScope 生成 AI 回复。Supabase 负责认证、数据库和实时更新。
+项目接入 [Free Dictionary API](https://dictionaryapi.dev/) 作为外部公共 API，并使用 [Datamuse](https://www.datamuse.com/api/) 作为备用来源。Express 的聊天和历史记录接口需要登录。DashScope 生成 AI 回复，Supabase 负责认证、数据库和实时更新。
 
 | Method and path / 方法与路径 | Access / 权限 | Usage / 用途 |
 | --- | --- | --- |

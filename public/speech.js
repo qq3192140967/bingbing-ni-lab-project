@@ -495,8 +495,11 @@ dictionaryForm.addEventListener("submit", async (event) => {
       return;
     }
     if (!response.ok) throw new Error("Dictionary lookup failed");
-    const { word, definitions } = await response.json();
+    const { word, definitions, source } = await response.json();
     document.querySelector("#dictionary-found").textContent = word;
+    const sourceLink = document.querySelector("#dictionary-source");
+    sourceLink.href = source === "datamuse" ? "https://www.datamuse.com/api/" : "https://dictionaryapi.dev/";
+    sourceLink.textContent = source === "datamuse" ? "Datamuse API" : "Free Dictionary API";
     document.querySelector("#dictionary-definitions").replaceChildren(
       ...definitions.map(({ partOfSpeech, definition, example }) => {
         const item = document.createElement("li");
