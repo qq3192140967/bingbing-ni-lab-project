@@ -32,6 +32,8 @@
     </section>
     <section class="panel conversation" aria-labelledby="conversation-title">
       <h2 id="conversation-title">AI 对话</h2>
+      <button id="interview-toggle" type="button" hidden>开始英语面试练习</button>
+      <p id="interview-status" role="status" hidden></p>
       <ol id="messages" aria-live="polite"></ol>
       <p id="chat-status" role="status"></p>
     </section>
@@ -47,7 +49,7 @@
       </details>
     </div>
     <section id="admin-history" class="panel conversation" hidden aria-labelledby="admin-title">
-      <h2 id="admin-title">所有用户的聊天记录</h2>
+      <h2 id="admin-title">聊天记录（按用户）</h2>
       <button id="admin-refresh" type="button">加载记录</button>
       <button id="admin-more" type="button" hidden>加载更多</button>
       <p id="admin-status" role="status"></p>

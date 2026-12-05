@@ -188,15 +188,18 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .form-switch:hover:enabled { background: transparent; color: #143428; }
 
 .conversation { margin-top: 1rem; }
-#messages, #admin-chats { display: grid; gap: .65rem; padding: 0; list-style: none; }
+#messages, #admin-chats, .admin-records { display: grid; gap: .65rem; padding: 0; list-style: none; }
 #messages:empty, #chat-status:empty { display: none; }
-#messages li, #admin-chats li {
+#messages li, #admin-chats > li, .admin-records > li {
   padding: .75rem 1rem;
   border-radius: .75rem;
   background: #eef4ee;
   overflow-wrap: anywhere;
 }
 #messages li[data-role="user"] { margin-left: 1.5rem; background: #daf0e0; }
+#admin-chats summary { cursor: pointer; font-weight: 700; }
+.admin-records { margin: .75rem 0 0; }
+.admin-records > li { background: #fff; }
 #messages p, #admin-chats p { white-space: pre-wrap; margin: .35rem 0 0; }
 #send, .json-panel pre { margin-top: .65rem; }
 .json-panel { align-self: start; }

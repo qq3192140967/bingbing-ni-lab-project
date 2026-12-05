@@ -24,12 +24,21 @@ const translations = {
     signOut: "退出登录",
     signedIn: "已登录",
     conversation: "AI 对话",
+    interviewTitle: "英语实习面试练习",
+    interviewStart: "开始英语面试练习",
+    interviewExit: "返回 AI 对话",
+    interviewFirst: "第 1 题，共 2 题。请用英语回答。",
+    interviewSecond: "第 2 题，共 2 题。请用英语回答追问。",
+    interviewDone: "面试结束。请查看下面的改进建议。",
+    interviewSend: "提交回答",
+    interviewIdle: "点击录音后请用英语回答。",
+    interviewListening: "正在听，请用英语回答。",
     send: "发送给 AI",
     sending: "AI 正在回复……",
     chatFailed: "发送失败，请稍后重试。",
     loadingHistory: "正在加载聊天记录……",
     historyFailed: "无法加载聊天记录，请刷新再试。",
-    adminTitle: "所有用户的聊天记录",
+    adminTitle: "聊天记录（按用户）",
     adminLoad: "加载记录",
     adminMore: "加载更多",
     adminEmpty: "没有聊天记录。",
@@ -55,12 +64,21 @@ const translations = {
     signOut: "Sign out",
     signedIn: "Signed in",
     conversation: "AI conversation",
+    interviewTitle: "English internship interview practice",
+    interviewStart: "Start English interview practice",
+    interviewExit: "Return to AI chat",
+    interviewFirst: "Question 1 of 2. Answer in English.",
+    interviewSecond: "Question 2 of 2. Answer the follow-up in English.",
+    interviewDone: "Interview complete. Review the feedback below.",
+    interviewSend: "Submit answer",
+    interviewIdle: "Start recording and answer in English.",
+    interviewListening: "Listening. Answer in English.",
     send: "Send to AI",
     sending: "AI is responding…",
     chatFailed: "Could not send the message. Try again.",
     loadingHistory: "Loading chat history…",
     historyFailed: "Could not load chat history. Refresh to try again.",
-    adminTitle: "Chat history for all users",
+    adminTitle: "Chat history by user",
     adminLoad: "Load history",
     adminMore: "Load more",
     adminEmpty: "There are no chats.",
@@ -85,6 +103,7 @@ let adminCursor = null;
 let adminState = "";
 let adminPending = false;
 const adminChats = document.querySelector("#admin-chats");
+const adminGroups = new Map();
 const adminRefresh = document.querySelector("#admin-refresh");
 const adminMore = document.querySelector("#admin-more");
 let chatState = "";
@@ -92,14 +111,28 @@ let accountState = "";
 let pending = false;
 let recording = false;
 const conversation = [];
+const interviewToggle = document.querySelector("#interview-toggle");
+const interviewStatus = document.querySelector("#interview-status");
+const openingQuestion = "Tell me about a project you worked on and what you contributed.";
+let interview = null;
 
 function renderChat() {
   const copy = translations[language.value];
   signIn.hidden = Boolean(accessToken);
   document.querySelector("#account-title").textContent = accessToken ? copy.signedIn : copy.account;
   signOut.hidden = !accessToken;
-  signOut.disabled = pending;
-  send.disabled = !accessToken || pending || recording || !transcript.value.trim();
+  signOut.disabled = pending || recording;
+  const interviewComplete = interview?.length === 4;
+  interviewToggle.hidden = !accessToken;
+  interviewToggle.disabled = pending || recording;
+  interviewToggle.textContent = interview ? copy.interviewExit : copy.interviewStart;
+  interviewStatus.hidden = !interview;
+  interviewStatus.textContent = !interview ? "" : interviewComplete ? copy.interviewDone
+    : interview.length < 2 ? copy.interviewFirst : copy.interviewSecond;
+  document.querySelector("#conversation-title").textContent = interview ? copy.interviewTitle : copy.conversation;
+  send.textContent = interview ? copy.interviewSend : copy.send;
+  send.disabled = !accessToken || pending || recording || interviewComplete || !transcript.value.trim();
+  start.disabled = !SpeechRecognition || recording || interviewComplete;
   accountStatus.hidden = !accountState;
   accountStatus.textContent = copy[accountState] ?? "";
   chatStatus.textContent = copy[chatState] ?? "";
@@ -108,7 +141,10 @@ function renderChat() {
   adminRefresh.disabled = adminPending;
   adminMore.disabled = adminPending;
   adminMore.hidden = !adminCursor;
-  messages.replaceChildren(...conversation.map(({ role, content }) => {
+  const visibleMessages = interview
+    ? [{ role: "assistant", content: openingQuestion }, ...interview]
+    : conversation;
+  messages.replaceChildren(...visibleMessages.map(({ role, content }) => {
     const item = document.createElement("li");
     item.dataset.role = role;
     const label = document.createElement("strong");
@@ -123,7 +159,9 @@ function renderChat() {
 function showStatus(nextState, code = "") {
   state = nextState;
   errorCode = code;
-  const message = translations[language.value][state];
+  const key = interview && state === "idle" ? "interviewIdle"
+    : interview && state === "listening" ? "interviewListening" : state;
+  const message = translations[language.value][key];
   status.dataset.state = state;
   status.textContent = errorCode ? message + " (" + errorCode + ")." : message;
 }
@@ -140,7 +178,7 @@ function updateLanguage() {
   transcript.placeholder = copy.placeholder;
   document.querySelector("#result-title").textContent = copy.result;
   for (const [id, key] of [
-    ["sign-in", "signIn"], ["sign-out", "signOut"], ["conversation-title", "conversation"], ["send", "send"],
+    ["sign-in", "signIn"], ["sign-out", "signOut"],
     ["admin-title", "adminTitle"], ["admin-refresh", "adminLoad"], ["admin-more", "adminMore"]
   ]) {
     document.querySelector("#" + id).textContent = copy[key];
@@ -162,8 +200,10 @@ function clearSession() {
   adminCursor = null;
   adminState = "";
   adminPending = false;
+  adminGroups.clear();
   adminChats.replaceChildren();
   conversation.length = 0;
+  interview = null;
   chatState = "";
   accountState = "";
 }
@@ -211,17 +251,33 @@ async function loadAdminHistory(before) {
     if (!response.ok) throw new Error("Could not load administrator history");
     const { chats, nextCursor } = await response.json();
     if (token !== accessToken) return;
-    if (!before) adminChats.replaceChildren();
+    if (!before) {
+      adminGroups.clear();
+      adminChats.replaceChildren();
+    }
     for (const chat of chats) {
+      let records = adminGroups.get(chat.user_id);
+      if (!records) {
+        const group = document.createElement("li");
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = chat.user_id;
+        records = document.createElement("ul");
+        records.className = "admin-records";
+        details.append(summary, records);
+        group.append(details);
+        adminChats.append(group);
+        adminGroups.set(chat.user_id, records);
+      }
       const item = document.createElement("li");
       const heading = document.createElement("strong");
-      heading.textContent = "#" + chat.id + " · " + chat.user_id + " · " + chat.created_at;
+      heading.textContent = "#" + chat.id + " · " + chat.created_at;
       const message = document.createElement("p");
       message.textContent = chat.message;
       const reply = document.createElement("p");
       reply.textContent = "AI: " + chat.response;
       item.append(heading, message, reply);
-      adminChats.append(item);
+      records.append(item);
     }
     adminCursor = nextCursor;
     adminState = chats.length || before ? "" : "adminEmpty";
@@ -238,38 +294,56 @@ async function loadAdminHistory(before) {
 adminRefresh.addEventListener("click", () => loadAdminHistory(null));
 adminMore.addEventListener("click", () => loadAdminHistory(adminCursor));
 
+interviewToggle.addEventListener("click", () => {
+  if (!accessToken || pending || recording) return;
+  interview = interview ? null : [];
+  transcript.value = "";
+  result.textContent = "{}";
+  chatState = "";
+  showStatus(SpeechRecognition ? "idle" : "unsupported");
+  renderChat();
+});
+
 signOut.addEventListener("click", () => {
   clearSession();
   transcript.value = "";
   result.textContent = "{}";
+  showStatus(SpeechRecognition ? "idle" : "unsupported");
   renderChat();
 });
 
 send.addEventListener("click", async () => {
   const message = transcript.value.trim();
-  if (!accessToken || pending || recording || !message) return;
-  const history = conversation.slice(-12).map(({ role, content }) => ({
+  if (!accessToken || pending || recording || !message || interview?.length === 4) return;
+  const turns = interview ?? conversation;
+  const history = turns.slice(-12).map(({ role, content }) => ({
     role, content: content.slice(0, 8000)
   }));
-  conversation.push({ role: "user", content: message });
+  const body = { message, history };
+  if (interview) body.interviewRound = history.length / 2 + 1;
+  const answer = { role: "user", content: message };
+  turns.push(answer);
   pending = true;
   chatState = "sending";
   renderChat();
   try {
-    const response = await postJson("/api/chat", { message, history }, accessToken);
+    const response = await postJson("/api/chat", body, accessToken);
     if (response.status === 401) {
       clearSession();
+      showStatus(SpeechRecognition ? "idle" : "unsupported");
       accountState = "expired";
       return;
     }
     if (!response.ok) throw new Error("Chat failed");
     const { reply } = await response.json();
     if (typeof reply !== "string" || !reply.trim()) throw new Error("Missing reply");
-    conversation.push({ role: "assistant", content: reply });
+    const replyTurn = { role: "assistant", content: reply };
+    turns.push(replyTurn);
+    if (interview) conversation.push(answer, replyTurn);
     if (transcript.value.trim() === message) transcript.value = "";
     chatState = "";
   } catch {
-    conversation.pop();
+    turns.pop();
     chatState = "chatFailed";
   } finally {
     pending = false;
@@ -285,7 +359,6 @@ if (accessToken) loadHistory();
 
 function setRecording(active) {
   recording = active;
-  start.disabled = active;
   language.disabled = active;
   renderChat();
 }
@@ -299,7 +372,7 @@ if (!SpeechRecognition) {
     setRecording(true);
     transcript.value = "";
     result.textContent = "{}";
-    recognition.lang = language.value;
+    recognition.lang = interview ? "en-US" : language.value;
     showStatus("starting");
     try {
       recognition.start();

@@ -22,6 +22,7 @@ const translations = {
     backToLogin: "返回登录",
     registering: "正在注册……",
     registered: "注册请求已处理。如果收到确认邮件，请先确认邮箱，再登录。",
+    registeredReady: "注册成功，请登录。",
     registrationInvalid: "请检查邮箱格式，并选择符合要求的密码。",
     registrationUnavailable: "暂时无法注册，请稍后再试。",
     rateLimited: "操作过于频繁，请稍后再试。"
@@ -42,6 +43,7 @@ const translations = {
     backToLogin: "Back to sign in",
     registering: "Creating your account…",
     registered: "Registration request processed. If you receive a confirmation email, verify your address before signing in.",
+    registeredReady: "Account created. Please sign in.",
     registrationInvalid: "Check your email address and choose a password that meets the requirements.",
     registrationUnavailable: "Registration is unavailable. Try again in a moment.",
     rateLimited: "Too many attempts. Try again in a moment."
@@ -99,9 +101,10 @@ form.addEventListener("submit", async (event) => {
     });
     if (registering) {
       if (response.ok) {
+        const { canSignIn } = await response.json();
         registering = false;
         password.value = "";
-        state = "registered";
+        state = canSignIn ? "registeredReady" : "registered";
       } else if (response.status === 400) {
         state = "registrationInvalid";
       } else {
