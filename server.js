@@ -422,7 +422,7 @@ app.post("/api/chat", requireAuth, async (req, res) => {
     }
     const { data: savedChat, error: saveError } = await chatHistory(req.auth.token)
       .insert({ user_id: req.auth.userId, message, response: reply })
-      .select("created_at")
+      .select("id,created_at")
       .single();
     if (saveError) {
       console.error("Could not save Qwen conversation:", saveError.code);
@@ -431,6 +431,7 @@ app.post("/api/chat", requireAuth, async (req, res) => {
     return res.json({
       model: completion.model ?? "qwen-plus",
       reply,
+      id: savedChat.id,
       created_at: savedChat.created_at
     });
   } catch (error) {

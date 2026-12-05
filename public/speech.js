@@ -38,6 +38,13 @@ const translations = {
     chatFailed: "发送失败，请稍后重试。",
     loadingHistory: "正在加载聊天记录……",
     historyFailed: "无法加载聊天记录，请刷新再试。",
+    editMessage: "编辑消息",
+    deleteExchange: "删除对话",
+    editPrompt: "修改你保存的消息，原 AI 回复会保留。",
+    deletePrompt: "确定删除这条消息及其 AI 回复吗？",
+    historyChangeFailed: "无法更新聊天记录，请稍后再试。",
+    historyEdited: "已更新保存的消息。",
+    historyDeleted: "已删除这轮对话。",
     dictionaryTitle: "英文词典",
     dictionaryWord: "英文单词",
     dictionarySubmit: "查词",
@@ -87,6 +94,13 @@ const translations = {
     chatFailed: "Could not send the message. Try again.",
     loadingHistory: "Loading chat history…",
     historyFailed: "Could not load chat history. Refresh to try again.",
+    editMessage: "Edit message",
+    deleteExchange: "Delete exchange",
+    editPrompt: "Edit your saved message. The original AI reply will be kept.",
+    deletePrompt: "Delete this message and its AI reply?",
+    historyChangeFailed: "Could not update chat history. Try again.",
+    historyEdited: "Saved message updated.",
+    historyDeleted: "Exchange deleted.",
     dictionaryTitle: "English dictionary",
     dictionaryWord: "English word",
     dictionarySubmit: "Look up",
@@ -193,7 +207,7 @@ function renderChat() {
     ? [{ role: "assistant", content: openingQuestion }, ...interview]
     : conversation;
   const timeFormat = chatTimeFormat();
-  messages.replaceChildren(...visibleMessages.map(({ role, content, createdAt }) => {
+  messages.replaceChildren(...visibleMessages.map(({ role, content, createdAt, chatId }, index) => {
     const item = document.createElement("li");
     item.dataset.role = role;
     const label = document.createElement("strong");
@@ -203,6 +217,19 @@ function renderChat() {
     item.append(label);
     appendChatTime(item, createdAt, timeFormat);
     item.append(text);
+    if (!interview && accessToken && role === "user" && chatId != null) {
+      const actions = document.createElement("div");
+      actions.className = "chat-record-actions";
+      for (const [key, method] of [["editMessage", "PATCH"], ["deleteExchange", "DELETE"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = copy[key];
+        button.disabled = pending || recording;
+        button.addEventListener("click", () => changeSavedChat(index, method));
+        actions.append(button);
+      }
+      item.append(actions);
+    }
     return item;
   }));
 }
@@ -249,6 +276,48 @@ async function postJson(path, body, token) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
   return fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+async function changeSavedChat(index, method) {
+  const entry = conversation[index];
+  if (!accessToken || pending || recording || interview || entry?.chatId == null) return;
+  const copy = translations[language.value];
+  const editing = method === "PATCH";
+  let message;
+  if (editing) {
+    message = window.prompt(copy.editPrompt, entry.content)?.trim();
+    if (!message || message === entry.content) return;
+  } else if (!window.confirm(copy.deletePrompt)) {
+    return;
+  }
+
+  pending = true;
+  chatState = "";
+  renderChat();
+  try {
+    const headers = { Authorization: "Bearer " + accessToken };
+    const options = { method, headers };
+    if (editing) {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify({ message });
+    }
+    const response = await fetch("/api/chats/" + encodeURIComponent(entry.chatId), options);
+    if (response.status === 401) {
+      clearSession();
+      accountState = "expired";
+      return;
+    }
+    if (!response.ok) throw new Error("Could not update chat history");
+    if (editing) entry.content = message;
+    else conversation.splice(index, 2);
+    chatState = editing ? "historyEdited" : "historyDeleted";
+  } catch {
+    chatState = "historyChangeFailed";
+  } finally {
+    pending = false;
+    renderChat();
+    scheduleHistoryRefresh();
+  }
 }
 
 function clearSession() {
@@ -336,7 +405,7 @@ async function loadHistory(background = false) {
     if (!response.ok) throw new Error("Could not load history");
     const { chats, role, realtime } = await response.json();
     conversation.splice(0, conversation.length, ...chats.flatMap((chat) => [
-      { role: "user", content: chat.message, createdAt: chat.created_at },
+      { role: "user", content: chat.message, createdAt: chat.created_at, chatId: chat.id },
       { role: "assistant", content: chat.response }
     ]));
     isAdmin = role === "admin";
@@ -458,9 +527,10 @@ send.addEventListener("click", async () => {
       return;
     }
     if (!response.ok) throw new Error("Chat failed");
-    const { reply, created_at } = await response.json();
+    const { id, reply, created_at } = await response.json();
     if (typeof reply !== "string" || !reply.trim()) throw new Error("Missing reply");
     answer.createdAt = created_at;
+    answer.chatId = id;
     const replyTurn = { role: "assistant", content: reply };
     turns.push(replyTurn);
     if (interview) conversation.push(answer, replyTurn);

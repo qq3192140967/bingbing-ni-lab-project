@@ -216,6 +216,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #dictionary-definitions p { margin: .2rem 0 0; color: #456459; }
 #messages p, #admin-chats p { white-space: pre-wrap; margin: .35rem 0 0; }
 #messages time, #admin-chats time { margin-inline-start: .65rem; color: #456459; font-size: .85rem; }
+.chat-record-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
+.chat-record-actions button { padding: .3rem .65rem; font-size: .85rem; }
 #send, .json-panel pre { margin-top: .65rem; }
 .json-panel { align-self: start; }
 .json-panel summary { cursor: pointer; font-weight: 700; }

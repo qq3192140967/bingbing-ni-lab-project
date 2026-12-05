@@ -10,7 +10,7 @@ This web app lets users speak or type a message, review the transcript, and get 
 - **English interview practice** — After signing in, start an internship interview, answer two questions by voice or keyboard, and review one improvement suggestion and an example sentence. Both exchanges appear in chat history.
 - **English dictionary** — Look up an unfamiliar word and see its meaning, part of speech, and an example when available.
 - **Accounts** — Register and sign in with email and password. When email confirmation is enabled in Supabase, verify your address before signing in.
-- **History** — Signed-in users can view their own saved exchanges. The REST API also supports adding, editing, and deleting their own records. With Supabase Realtime configured, connected user and admin pages refresh automatically.
+- **History** — In ordinary chat, signed-in users can view saved exchanges, edit their own saved messages, and delete their own exchanges. With Supabase Realtime configured, connected user and admin pages refresh automatically.
 - **Administration** — Administrators can expand chat history grouped by user ID, load more records, and check whether Qwen credentials are configured.
 
 ### Architecture and roles
@@ -48,7 +48,7 @@ For Render, choose **New → Blueprint** in the dashboard and connect this repos
 - **英语面试练习**：登录后开始实习面试，用语音或键盘回答两道题，最后查看一条改进建议和一个示例句。两轮问答会保存到聊天记录。
 - **英文词典**：查询不熟悉的单词，查看英文释义、词性和可用的例句。
 - **账号**：支持邮箱和密码注册、登录。Supabase 开启邮箱验证时，需要先验证邮箱。
-- **历史记录**：登录用户可以查看自己的历史对话，并通过 REST API 新增、修改或删除自己的记录。配置 Supabase Realtime 后，已连接的用户和管理员页面会自动更新。
+- **历史记录**：在普通聊天模式下，登录用户可以查看自己的历史对话、编辑已保存的消息或删除整轮对话。配置 Supabase Realtime 后，已连接的用户和管理员页面会自动更新。
 - **管理员**：可以按用户 ID 展开聊天记录、加载更多记录，并检查是否已配置千问 API 凭据。
 
 ### 架构与角色
